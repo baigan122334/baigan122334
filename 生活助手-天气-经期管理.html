@@ -1,0 +1,2604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>生活助手 - 天气 & 经期管理</title>
+    <style>
+        :root {
+            --bg: #f5f0f7;
+            --card-bg: #ffffff;
+            --text-primary: #2d2a3a;
+            --text-secondary: #6b6578;
+            --text-muted: #9a94a8;
+            --accent-weather: #5b7fff;
+            --accent-weather-light: #e8edff;
+            --accent-period: #e8788a;
+            --accent-period-light: #fef0f3;
+            --accent-warm: #ff8c5a;
+            --accent-cool: #5bc0eb;
+            --accent-sun: #ffb84d;
+            --accent-locate: #4caf84;
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+            --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.10);
+            --radius-sm: 12px;
+            --radius-md: 18px;
+            --radius-lg: 24px;
+            --radius-xl: 28px;
+            --font-xs: 0.7rem;
+            --font-sm: 0.8rem;
+            --font-md: 0.9rem;
+            --font-lg: 1.05rem;
+            --font-xl: 1.25rem;
+            --font-2xl: 1.6rem;
+            --font-3xl: 2.4rem;
+            --font-4xl: 3.2rem;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(170deg, #f0e8f5 0%, #e8eef8 30%, #f5f0f7 60%, #fce8ec 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            min-height: 100dvh;
+            color: var(--text-primary);
+            line-height: 1.5;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 460px;
+            padding: 16px 14px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* Header */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+        }
+        .app-header .logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: var(--font-xl);
+            letter-spacing: -0.3px;
+            color: var(--text-primary);
+        }
+        .app-header .logo .icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7c8cf8, #e8788a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #fff;
+        }
+        .app-header .refresh-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: var(--card-bg);
+            box-shadow: var(--shadow-sm);
+            cursor: pointer;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
+        .app-header .refresh-btn:active {
+            transform: scale(0.92) rotate(60deg);
+            background: #f0ecf5;
+        }
+        .app-header .refresh-btn.spinning {
+            animation: spin 0.8s ease-in-out;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 18px 16px;
+            box-shadow: var(--shadow-md);
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            border-radius: 3px 3px 0 0;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .card.weather-card::before {
+            background: linear-gradient(90deg, #5b7fff, #7b9fff);
+            opacity: 1;
+        }
+        .card.period-card::before {
+            background: linear-gradient(90deg, #e8788a, #f098a8);
+            opacity: 1;
+        }
+        .card.advice-card::before {
+            background: linear-gradient(90deg, #ffb84d, #ff8c5a);
+            opacity: 1;
+        }
+        .card.skincare-card::before {
+            background: linear-gradient(90deg, #5bc0eb, #7dd8f5);
+            opacity: 1;
+        }
+
+        .card-title {
+            font-size: var(--font-sm);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .card-title .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot.weather-dot {
+            background: #5b7fff;
+        }
+        .dot.period-dot {
+            background: #e8788a;
+        }
+        .dot.advice-dot {
+            background: #ff8c5a;
+        }
+        .dot.skincare-dot {
+            background: #5bc0eb;
+        }
+
+        /* ============ 新增：定位与搜索区域 ============ */
+        .location-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .location-display {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            background: #f8f6fa;
+            border-radius: 20px;
+            font-size: var(--font-sm);
+            font-weight: 600;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: var(--transition);
+            border: 2px solid transparent;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .location-display:active {
+            background: #f0ecf5;
+            border-color: #d8d0e5;
+        }
+        .location-display .loc-icon {
+            flex-shrink: 0;
+            font-size: 1rem;
+        }
+        .location-display .loc-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .location-display .loc-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+        .loc-status-dot.gps-active {
+            background: #4caf84;
+            box-shadow: 0 0 6px rgba(76, 175, 132, 0.5);
+        }
+        .loc-status-dot.gps-inactive {
+            background: #ccc;
+        }
+        .loc-status-dot.gps-searching {
+            background: #ffb84d;
+            animation: pulse-dot 1s infinite;
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.4;
+                transform: scale(1.6);
+            }
+        }
+
+        .loc-btn-group {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .loc-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 2px solid #e8e2ef;
+            background: #faf8fc;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            transition: var(--transition);
+            -webkit-tap-highlight-color: transparent;
+            position: relative;
+        }
+        .loc-btn:active {
+            transform: scale(0.9);
+            background: #f0e8f5;
+            border-color: #d0c8db;
+        }
+        .loc-btn.gps-btn {
+            border-color: #c8e6d4;
+            background: #f4fbf7;
+            color: #4caf84;
+        }
+        .loc-btn.gps-btn:active {
+            background: #e0f5e8;
+            border-color: #4caf84;
+        }
+        .loc-btn.gps-btn.locating {
+            animation: locate-pulse 0.8s ease-in-out infinite;
+            pointer-events: none;
+            border-color: #ffb84d;
+            color: #ff8c5a;
+        }
+        @keyframes locate-pulse {
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 140, 90, 0.4);
+            }
+            50% {
+                box-shadow: 0 0 0 10px rgba(255, 140, 90, 0);
+            }
+        }
+        .loc-btn.search-btn {
+            border-color: #d8ddf5;
+            background: #f7f8fd;
+            color: #5b7fff;
+        }
+        .loc-btn.search-btn:active {
+            background: #e8edff;
+            border-color: #5b7fff;
+        }
+
+        /* 搜索面板 */
+        .search-panel {
+            display: none;
+            margin-bottom: 12px;
+            animation: slideDown 0.25s ease-out;
+        }
+        .search-panel.open {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .search-input-wrap {
+            flex: 1;
+            position: relative;
+        }
+        .search-input-wrap input {
+            width: 100%;
+            padding: 10px 36px 10px 14px;
+            border: 2px solid #e0dbf0;
+            border-radius: 22px;
+            font-size: var(--font-sm);
+            font-family: inherit;
+            background: #faf8fc;
+            color: var(--text-primary);
+            transition: var(--transition);
+            -webkit-appearance: none;
+            outline: none;
+        }
+        .search-input-wrap input:focus {
+            border-color: #5b7fff;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(91, 127, 255, 0.08);
+        }
+        .search-input-wrap .clear-search {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: #e8e2ef;
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6b6578;
+            transition: var(--transition);
+        }
+        .search-input-wrap .clear-search:active {
+            background: #d0c8db;
+        }
+        .search-submit-btn {
+            padding: 10px 16px;
+            border-radius: 22px;
+            border: none;
+            background: #5b7fff;
+            color: #fff;
+            font-weight: 700;
+            font-size: var(--font-xs);
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: var(--transition);
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .search-submit-btn:active {
+            transform: scale(0.95);
+            background: #4a6edb;
+        }
+        .search-submit-btn:disabled {
+            background: #b0bdd8;
+            pointer-events: none;
+        }
+
+        /* 搜索结果建议 */
+        .search-suggestions {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: var(--shadow-lg);
+            margin-top: 4px;
+            z-index: 10;
+            overflow: hidden;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        .search-suggestions.open {
+            display: block;
+        }
+        .search-suggestion-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: var(--font-sm);
+            color: var(--text-primary);
+            border-bottom: 1px solid #f5f2f8;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .search-suggestion-item:last-child {
+            border-bottom: none;
+        }
+        .search-suggestion-item:active,
+        .search-suggestion-item:hover {
+            background: #f4f1fa;
+        }
+        .search-suggestion-item .sug-icon {
+            font-size: 0.9rem;
+        }
+        .search-suggestion-item .sug-name {
+            font-weight: 600;
+        }
+        .search-suggestion-item .sug-region {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            margin-left: auto;
+        }
+
+        /* 定位状态标签 */
+        .locate-status-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 10px;
+            letter-spacing: 0.2px;
+        }
+        .locate-status-tag.gps-ok {
+            background: #e6f7ee;
+            color: #3d8b5e;
+        }
+        .locate-status-tag.gps-fallback {
+            background: #fff8e6;
+            color: #b87a20;
+        }
+        .locate-status-tag.gps-error {
+            background: #ffeaea;
+            color: #c94a5a;
+        }
+
+        /* Weather Main Card (保持原有) */
+        .weather-main {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .weather-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .weather-emoji {
+            font-size: 3.6rem;
+            line-height: 1;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+        .weather-temp-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .weather-temp {
+            font-size: var(--font-4xl);
+            font-weight: 800;
+            letter-spacing: -2px;
+            line-height: 1;
+            color: var(--text-primary);
+        }
+        .weather-temp .unit {
+            font-size: 1.2rem;
+            font-weight: 500;
+            letter-spacing: 0;
+            vertical-align: super;
+            margin-left: 2px;
+            color: var(--text-secondary);
+        }
+        .weather-desc {
+            font-size: var(--font-md);
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .weather-location {
+            font-size: var(--font-xs);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            margin-top: 2px;
+        }
+        .weather-hi-lo {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: var(--font-sm);
+            color: var(--text-secondary);
+            text-align: right;
+        }
+        .weather-hi-lo .hi {
+            color: #e8785a;
+            font-weight: 600;
+        }
+        .weather-hi-lo .lo {
+            color: #5b8fcf;
+            font-weight: 600;
+        }
+        .weather-hi-lo span {
+            font-size: var(--font-xs);
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        /* Weather Details Row */
+        .weather-details {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #f0ecf5;
+        }
+        .detail-item {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .detail-item .detail-icon {
+            font-size: 1.3rem;
+        }
+        .detail-item .detail-value {
+            font-size: var(--font-sm);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .detail-item .detail-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            letter-spacing: 0.3px;
+        }
+
+        /* Alert / Reminder Tag */
+        .alert-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: var(--font-xs);
+            font-weight: 600;
+            margin-top: 8px;
+            letter-spacing: 0.2px;
+        }
+        .alert-tag.warning {
+            background: #fff3e6;
+            color: #d4792a;
+        }
+        .alert-tag.info {
+            background: #e8f0ff;
+            color: #4a6dc8;
+        }
+        .alert-tag.danger {
+            background: #ffeaea;
+            color: #c94a5a;
+        }
+        .alert-tag.success {
+            background: #e6f7ee;
+            color: #3d8b5e;
+        }
+
+        /* Advice Cards */
+        .advice-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .advice-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            background: #faf8fc;
+            border-radius: var(--radius-sm);
+            font-size: var(--font-sm);
+            color: var(--text-secondary);
+            line-height: 1.6;
+            transition: var(--transition);
+        }
+        .advice-item .advice-icon {
+            font-size: 1.4rem;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .advice-item .advice-text strong {
+            color: var(--text-primary);
+            display: block;
+            font-size: var(--font-xs);
+            letter-spacing: 0.3px;
+            margin-bottom: 2px;
+        }
+
+        /* Skincare */
+        .skincare-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .skincare-item {
+            background: #f8fafc;
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            text-align: center;
+            font-size: var(--font-xs);
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
+        .skincare-item .sk-icon {
+            font-size: 1.6rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .skincare-item .sk-label {
+            font-weight: 700;
+            color: var(--text-primary);
+            font-size: var(--font-sm);
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        /* Forecast Row */
+        .forecast-scroll {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 4px 0 8px;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .forecast-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .forecast-day {
+            flex: 0 0 auto;
+            min-width: 68px;
+            text-align: center;
+            padding: 12px 8px;
+            background: #faf8fc;
+            border-radius: var(--radius-md);
+            scroll-snap-align: start;
+            transition: var(--transition);
+            cursor: default;
+        }
+        .forecast-day.today {
+            background: #e8edff;
+            box-shadow: 0 2px 8px rgba(91, 127, 255, 0.15);
+        }
+        .forecast-day .fc-emoji {
+            font-size: 1.8rem;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .forecast-day .fc-date {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+        .forecast-day .fc-temp {
+            font-size: var(--font-sm);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .forecast-day .fc-temp .lo {
+            color: #8a9ab8;
+            font-weight: 500;
+            margin-left: 3px;
+            font-size: var(--font-xs);
+        }
+        .forecast-day .fc-rain {
+            font-size: 0.6rem;
+            color: #5b8fcf;
+            margin-top: 2px;
+        }
+
+        /* Period Card */
+        .period-setup {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .period-input-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .period-input-row label {
+            font-size: var(--font-sm);
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+            min-width: 70px;
+        }
+        .period-input-row input[type="date"] {
+            flex: 1;
+            min-width: 130px;
+            padding: 10px 14px;
+            border: 2px solid #e8e2ef;
+            border-radius: var(--radius-sm);
+            font-size: var(--font-sm);
+            font-family: inherit;
+            background: #faf8fc;
+            color: var(--text-primary);
+            transition: var(--transition);
+            -webkit-appearance: none;
+        }
+        .period-input-row input[type="date"]:focus {
+            outline: none;
+            border-color: #e8788a;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(232, 120, 138, 0.08);
+        }
+        .period-input-row .cycle-control {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            min-width: 100px;
+            justify-content: flex-end;
+        }
+        .cycle-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #e8e2ef;
+            background: #faf8fc;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            font-weight: 700;
+            transition: var(--transition);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .cycle-btn:active {
+            background: #f0e8f5;
+            border-color: #d0c8db;
+            transform: scale(0.9);
+        }
+        .cycle-value {
+            font-weight: 700;
+            font-size: var(--font-lg);
+            color: var(--text-primary);
+            min-width: 36px;
+            text-align: center;
+        }
+        .period-duration-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: var(--font-sm);
+            color: var(--text-secondary);
+        }
+        .period-duration-row .dur-btns {
+            display: flex;
+            gap: 4px;
+        }
+        .dur-btn {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 2px solid #e8e2ef;
+            background: #faf8fc;
+            font-size: var(--font-xs);
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-secondary);
+            transition: var(--transition);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .dur-btn.active {
+            background: #fef0f3;
+            border-color: #e8788a;
+            color: #c94a5a;
+        }
+
+        /* Period Visualization */
+        .period-visual {
+            margin-top: 12px;
+            position: relative;
+        }
+        .cycle-bar-container {
+            position: relative;
+            height: 48px;
+            background: #f5f2f8;
+            border-radius: 24px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            padding: 0 4px;
+        }
+        .cycle-phase {
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.4px;
+            transition: var(--transition);
+            position: relative;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        .phase-menstrual {
+            background: #e8788a;
+            border-radius: 20px 0 0 20px;
+        }
+        .phase-follicular {
+            background: #c49bcf;
+        }
+        .phase-ovulation {
+            background: #ff8c5a;
+        }
+        .phase-luteal {
+            background: #b8a0d0;
+            border-radius: 0 20px 20px 0;
+        }
+        .cycle-indicator {
+            position: absolute;
+            top: -6px;
+            width: 28px;
+            height: 28px;
+            background: #fff;
+            border: 3px solid #e8788a;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(232, 120, 138, 0.35);
+            transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55rem;
+            font-weight: 800;
+            color: #e8788a;
+        }
+        .cycle-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            padding: 0 4px;
+        }
+
+        /* Period Info */
+        .period-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .period-info-item {
+            background: #fef8f9;
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            text-align: center;
+        }
+        .period-info-item .pi-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            letter-spacing: 0.3px;
+            margin-bottom: 3px;
+        }
+        .period-info-item .pi-value {
+            font-weight: 700;
+            font-size: var(--font-md);
+            color: var(--text-primary);
+        }
+        .period-info-item .pi-sub {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+        .period-info-item.highlight {
+            background: #fff5f5;
+            border: 1.5px solid #fcd5db;
+        }
+
+        /* Period tips */
+        .period-tips {
+            margin-top: 8px;
+            padding: 10px 14px;
+            background: #fef8f9;
+            border-radius: var(--radius-sm);
+            font-size: var(--font-xs);
+            color: #b85a6a;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            line-height: 1.6;
+        }
+        .period-tips .tip-emoji {
+            flex-shrink: 0;
+            font-size: 1.1rem;
+        }
+
+        /* Loading Skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #f0ecf5 25%, #e8e2ef 50%, #f0ecf5 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: var(--radius-sm);
+        }
+        @keyframes shimmer {
+            0% {
+                background-position: 200% 0;
+            }
+            100% {
+                background-position: -200% 0;
+            }
+        }
+        .skeleton-text {
+            height: 14px;
+            margin-bottom: 8px;
+            width: 70%;
+        }
+        .skeleton-text.short {
+            width: 40%;
+        }
+        .skeleton-temp {
+            height: 48px;
+            width: 100px;
+            margin-bottom: 8px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-120px);
+            background: #2d2a3a;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 24px;
+            font-size: var(--font-xs);
+            font-weight: 600;
+            z-index: 999;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* 确认对话框 */
+        .confirm-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 998;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .confirm-dialog {
+            background: #fff;
+            border-radius: 20px;
+            padding: 20px;
+            margin: 20px;
+            max-width: 320px;
+            width: 100%;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+        .confirm-dialog .confirm-title {
+            font-weight: 700;
+            font-size: 1rem;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+        }
+        .confirm-dialog .confirm-msg {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        .confirm-dialog .confirm-btns {
+            display: flex;
+            gap: 8px;
+        }
+        .confirm-dialog .confirm-btns button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 20px;
+            border: none;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .confirm-dialog .btn-cancel {
+            background: #f0ecf5;
+            color: #6b6578;
+        }
+        .confirm-dialog .btn-ok {
+            background: #5b7fff;
+            color: #fff;
+        }
+        .confirm-dialog .btn-ok:active {
+            background: #4a6edb;
+        }
+        .confirm-dialog .btn-cancel:active {
+            background: #e0d8ea;
+        }
+
+        /* Responsive */
+        @media (max-width: 360px) {
+            .weather-details {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+            .skincare-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .weather-emoji {
+                font-size: 2.8rem;
+            }
+            .weather-temp {
+                font-size: 2.6rem;
+            }
+            .forecast-day {
+                min-width: 56px;
+                padding: 8px 4px;
+            }
+            .loc-btn-group {
+                gap: 4px;
+            }
+            .loc-btn {
+                width: 32px;
+                height: 32px;
+                font-size: 0.85rem;
+            }
+        }
+        @media (min-width: 400px) {
+            .weather-details {
+                gap: 12px;
+            }
+            .forecast-day {
+                min-width: 76px;
+                padding: 14px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Header -->
+        <div class="app-header">
+            <div class="logo">
+                <div class="icon">🌸</div>
+                <span>生活助手</span>
+            </div>
+            <button class="refresh-btn" id="refreshBtn" title="刷新天气数据">🔄</button>
+        </div>
+
+        <!-- Weather Card -->
+        <div class="card weather-card" id="weatherCard">
+            <div class="card-title">
+                <span class="dot weather-dot"></span> 实时天气
+                <span id="locateStatusTag" style="margin-left:auto;"></span>
+            </div>
+
+            <!-- ============ 新增：定位与搜索工具栏 ============ -->
+            <div class="location-toolbar">
+                <div class="location-display" id="locationDisplay" title="点击查看位置详情">
+                    <span class="loc-icon">📍</span>
+                    <span class="loc-text" id="locationText">正在获取位置...</span>
+                    <span class="loc-status-dot gps-searching" id="locStatusDot"></span>
+                </div>
+                <div class="loc-btn-group">
+                    <button class="loc-btn gps-btn" id="gpsLocateBtn" title="GPS自动定位">
+                        🎯
+                    </button>
+                    <button class="loc-btn search-btn" id="searchToggleBtn" title="搜索城市">
+                        🔍
+                    </button>
+                </div>
+            </div>
+
+            <!-- 搜索面板（默认隐藏） -->
+            <div class="search-panel" id="searchPanel">
+                <div class="search-input-wrap">
+                    <input type="text" id="searchInput" placeholder="输入城市名，如：上海、东京..."
+                    autocomplete="off">
+                    <button class="clear-search" id="clearSearchBtn" title="清除">✕</button>
+                    <div class="search-suggestions" id="searchSuggestions"></div>
+                </div>
+                <button class="search-submit-btn" id="searchSubmitBtn">搜索</button>
+            </div>
+
+            <!-- 天气内容 -->
+            <div id="weatherContent">
+                <div class="weather-main">
+                    <div class="weather-left">
+                        <div class="skeleton" style="width:56px;height:56px;border-radius:50%;"></div>
+                        <div>
+                            <div class="skeleton skeleton-temp"></div>
+                            <div class="skeleton skeleton-text short"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="skeleton skeleton-text" style="width:50px;"></div>
+                        <div class="skeleton skeleton-text short" style="width:40px;margin-top:6px;"></div>
+                    </div>
+                </div>
+                <div class="weather-details">
+                    <div class="skeleton" style="height:40px;"></div>
+                    <div class="skeleton" style="height:40px;"></div>
+                    <div class="skeleton" style="height:40px;"></div>
+                    <div class="skeleton" style="height:40px;"></div>
+                </div>
+            </div>
+            <div id="weatherAlerts" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- Clothing Advice Card -->
+        <div class="card advice-card" id="clothingCard">
+            <div class="card-title">
+                <span class="dot advice-dot"></span> 👗 穿衣建议
+            </div>
+            <div class="advice-content" id="clothingAdvice">
+                <div class="skeleton skeleton-text"></div>
+                <div class="skeleton skeleton-text short"></div>
+            </div>
+        </div>
+
+        <!-- Skincare Advice Card -->
+        <div class="card skincare-card" id="skincareCard">
+            <div class="card-title">
+                <span class="dot skincare-dot"></span> 🧴 护肤建议
+            </div>
+            <div class="skincare-grid" id="skincareAdvice">
+                <div class="skeleton" style="height:60px;"></div>
+                <div class="skeleton" style="height:60px;"></div>
+                <div class="skeleton" style="height:60px;"></div>
+                <div class="skeleton" style="height:60px;"></div>
+            </div>
+        </div>
+
+        <!-- 5-Day Forecast -->
+        <div class="card" style="padding-bottom:12px;">
+            <div class="card-title">
+                <span style="font-size:0.9rem;">📅</span> 未来天气
+            </div>
+            <div class="forecast-scroll" id="forecastContainer">
+                <div class="skeleton" style="min-width:68px;height:90px;border-radius:16px;"></div>
+                <div class="skeleton" style="min-width:68px;height:90px;border-radius:16px;"></div>
+                <div class="skeleton" style="min-width:68px;height:90px;border-radius:16px;"></div>
+                <div class="skeleton" style="min-width:68px;height:90px;border-radius:16px;"></div>
+                <div class="skeleton" style="min-width:68px;height:90px;border-radius:16px;"></div>
+            </div>
+        </div>
+
+        <!-- Period Card -->
+        <div class="card period-card" id="periodCard">
+            <div class="card-title">
+                <span class="dot period-dot"></span> 🩸 经期推算
+            </div>
+            <div class="period-setup">
+                <div class="period-input-row">
+                    <label for="lastPeriodInput">📆 上次经期</label>
+                    <input type="date" id="lastPeriodInput" title="选择上次经期开始日期">
+                </div>
+                <div class="period-input-row">
+                    <label>🔄 周期天数</label>
+                    <div class="cycle-control">
+                        <button class="cycle-btn" id="cycleMinus">−</button>
+                        <span class="cycle-value" id="cycleValue">28</span>
+                        <button class="cycle-btn" id="cyclePlus">+</button>
+                        <span style="font-size:0.7rem;color:var(--text-muted);">天</span>
+                    </div>
+                </div>
+                <div class="period-duration-row">
+                    <span>⏱️ 经期持续</span>
+                    <div class="dur-btns" id="durationBtns">
+                        <button class="dur-btn" data-dur="3">3天</button>
+                        <button class="dur-btn active" data-dur="5">5天</button>
+                        <button class="dur-btn" data-dur="7">7天</button>
+                    </div>
+                </div>
+            </div>
+            <div class="period-visual" id="periodVisual">
+                <div class="cycle-bar-container" id="cycleBar">
+                    <div class="cycle-phase phase-menstrual" style="width:17.86%;">经期</div>
+                    <div class="cycle-phase phase-follicular" style="width:28.57%;">卵泡期</div>
+                    <div class="cycle-phase phase-ovulation" style="width:10.71%;">排卵</div>
+                    <div class="cycle-phase phase-luteal" style="width:42.86%;">黄体期</div>
+                </div>
+                <div class="cycle-indicator" id="cycleIndicator" style="left:8%;">●</div>
+                <div class="cycle-labels">
+                    <span>第1天</span><span>第7天</span><span>第14天</span><span>第21天</span><span>第28天</span>
+                </div>
+            </div>
+            <div class="period-info-grid" id="periodInfoGrid">
+                <div class="period-info-item">
+                    <div class="pi-label">📅 预计下次经期</div>
+                    <div class="pi-value" id="nextPeriodDate">--</div>
+                    <div class="pi-sub" id="nextPeriodCountdown"></div>
+                </div>
+                <div class="period-info-item">
+                    <div class="pi-label">🥚 预计排卵期</div>
+                    <div class="pi-value" id="ovulationDate">--</div>
+                    <div class="pi-sub" id="ovulationInfo"></div>
+                </div>
+                <div class="period-info-item">
+                    <div class="pi-label">📍 当前阶段</div>
+                    <div class="pi-value" id="currentPhase">--</div>
+                    <div class="pi-sub" id="currentDayInfo"></div>
+                </div>
+                <div class="period-info-item highlight">
+                    <div class="pi-label">⚠️ 温馨提醒</div>
+                    <div class="pi-value" style="font-size:0.75rem;" id="periodReminder">--</div>
+                </div>
+            </div>
+            <div class="period-tips" id="periodTips" style="display:none;">
+                <span class="tip-emoji">💡</span>
+                <span id="periodTipsText"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            // ============ DOM Elements ============
+            const weatherContent = document.getElementById('weatherContent');
+            const weatherAlerts = document.getElementById('weatherAlerts');
+            const clothingAdvice = document.getElementById('clothingAdvice');
+            const skincareAdvice = document.getElementById('skincareAdvice');
+            const forecastContainer = document.getElementById('forecastContainer');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const toast = document.getElementById('toast');
+
+            // 定位与搜索相关 DOM
+            const locationText = document.getElementById('locationText');
+            const locStatusDot = document.getElementById('locStatusDot');
+            const locateStatusTag = document.getElementById('locateStatusTag');
+            const gpsLocateBtn = document.getElementById('gpsLocateBtn');
+            const searchToggleBtn = document.getElementById('searchToggleBtn');
+            const searchPanel = document.getElementById('searchPanel');
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const searchSubmitBtn = document.getElementById('searchSubmitBtn');
+            const searchSuggestions = document.getElementById('searchSuggestions');
+            const locationDisplay = document.getElementById('locationDisplay');
+
+            // Period elements
+            const lastPeriodInput = document.getElementById('lastPeriodInput');
+            const cycleValueEl = document.getElementById('cycleValue');
+            const cycleMinusBtn = document.getElementById('cycleMinus');
+            const cyclePlusBtn = document.getElementById('cyclePlus');
+            const durationBtns = document.getElementById('durationBtns');
+            const cycleBar = document.getElementById('cycleBar');
+            const cycleIndicator = document.getElementById('cycleIndicator');
+            const nextPeriodDateEl = document.getElementById('nextPeriodDate');
+            const nextPeriodCountdownEl = document.getElementById('nextPeriodCountdown');
+            const ovulationDateEl = document.getElementById('ovulationDate');
+            const ovulationInfoEl = document.getElementById('ovulationInfo');
+            const currentPhaseEl = document.getElementById('currentPhase');
+            const currentDayInfoEl = document.getElementById('currentDayInfo');
+            const periodReminderEl = document.getElementById('periodReminder');
+            const periodTipsEl = document.getElementById('periodTips');
+            const periodTipsText = document.getElementById('periodTipsText');
+
+            // ============ State ============
+            let weatherData = null;
+            let cycleLength = 28;
+            let periodDuration = 5;
+            let lastPeriodDate = null;
+            let userLat = 39.9042; // Default: Beijing
+            let userLon = 116.4074;
+            let cityName = '北京';
+            let isLoadingWeather = false;
+            let isLocating = false;
+            let locationSource = 'default'; // 'gps' | 'search' | 'default' | 'stored'
+            let searchTimeout = null;
+            let searchAbortController = null;
+
+            // ============ Toast ============
+            let toastTimer = null;
+
+            function showToast(msg) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toast.textContent = msg;
+                toast.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 2200);
+            }
+
+            // ============ 确认对话框 ============
+            function showConfirm(title, message) {
+                return new Promise((resolve) => {
+                    const overlay = document.createElement('div');
+                    overlay.className = 'confirm-overlay';
+                    overlay.innerHTML = `
+                        <div class="confirm-dialog">
+                            <div class="confirm-title">${title}</div>
+                            <div class="confirm-msg">${message}</div>
+                            <div class="confirm-btns">
+                                <button class="btn-cancel">取消</button>
+                                <button class="btn-ok">确认</button>
+                            </div>
+                        </div>
+                    `;
+                    document.body.appendChild(overlay);
+
+                    const btnOk = overlay.querySelector('.btn-ok');
+                    const btnCancel = overlay.querySelector('.btn-cancel');
+
+                    const cleanup = () => {
+                        overlay.remove();
+                    };
+
+                    btnOk.addEventListener('click', () => {
+                        cleanup();
+                        resolve(true);
+                    });
+                    btnCancel.addEventListener('click', () => {
+                        cleanup();
+                        resolve(false);
+                    });
+                    overlay.addEventListener('click', (e) => {
+                        if (e.target === overlay) {
+                            cleanup();
+                            resolve(false);
+                        }
+                    });
+                });
+            }
+
+            // ============ 本地存储：位置信息 ============
+            function saveLocationData() {
+                const data = {
+                    lat: userLat,
+                    lon: userLon,
+                    cityName: cityName,
+                    source: locationSource,
+                    timestamp: Date.now(),
+                };
+                localStorage.setItem('weather_location', JSON.stringify(data));
+            }
+
+            function loadLocationData() {
+                try {
+                    const raw = localStorage.getItem('weather_location');
+                    if (raw) {
+                        const data = JSON.parse(raw);
+                        // 仅使用7天内的存储位置
+                        if (data.timestamp && Date.now() - data.timestamp < 7 * 24 * 60 * 60 * 1000) {
+                            if (data.lat && data.lon && data.cityName) {
+                                userLat = data.lat;
+                                userLon = data.lon;
+                                cityName = data.cityName;
+                                locationSource = data.source || 'stored';
+                                return true;
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn('加载位置数据失败:', e);
+                }
+                return false;
+            }
+
+            // ============ 更新位置显示 ============
+            function updateLocationDisplay() {
+                locationText.textContent = cityName || '未知位置';
+
+                // 更新状态点
+                locStatusDot.classList.remove('gps-active', 'gps-inactive', 'gps-searching');
+                if (isLocating) {
+                    locStatusDot.classList.add('gps-searching');
+                } else if (locationSource === 'gps') {
+                    locStatusDot.classList.add('gps-active');
+                } else if (locationSource === 'search') {
+                    locStatusDot.classList.add('gps-active');
+                } else {
+                    locStatusDot.classList.add('gps-inactive');
+                }
+
+                // 更新状态标签
+                let tagHTML = '';
+                if (locationSource === 'gps') {
+                    tagHTML = '<span class="locate-status-tag gps-ok">📍 GPS定位</span>';
+                } else if (locationSource === 'search') {
+                    tagHTML = '<span class="locate-status-tag gps-ok">🔍 手动选择</span>';
+                } else if (locationSource === 'stored') {
+                    tagHTML = '<span class="locate-status-tag gps-fallback">💾 缓存位置</span>';
+                } else {
+                    tagHTML = '<span class="locate-status-tag gps-fallback">🌐 默认位置</span>';
+                }
+                locateStatusTag.innerHTML = tagHTML;
+
+                // 更新GPS按钮状态
+                if (isLocating) {
+                    gpsLocateBtn.classList.add('locating');
+                    gpsLocateBtn.textContent = '⏳';
+                } else {
+                    gpsLocateBtn.classList.remove('locating');
+                    gpsLocateBtn.textContent = '🎯';
+                }
+            }
+
+            // ============ Weather Code Mapping ============
+            function getWeatherEmoji(code) {
+                const map = {
+                    0: '☀️',
+                    1: '🌤️',
+                    2: '⛅',
+                    3: '☁️',
+                    45: '🌫️',
+                    48: '🌫️',
+                    51: '🌦️',
+                    53: '🌦️',
+                    55: '🌧️',
+                    61: '🌧️',
+                    63: '🌧️',
+                    65: '🌧️',
+                    71: '🌨️',
+                    73: '🌨️',
+                    75: '❄️',
+                    77: '🌨️',
+                    80: '🌦️',
+                    81: '🌧️',
+                    82: '⛈️',
+                    85: '🌨️',
+                    86: '🌨️',
+                    95: '⛈️',
+                    96: '⛈️',
+                    99: '⛈️',
+                };
+                return map[code] || '🌡️';
+            }
+
+            function getWeatherDesc(code) {
+                const map = {
+                    0: '晴朗',
+                    1: '大部晴朗',
+                    2: '局部多云',
+                    3: '多云',
+                    45: '有雾',
+                    48: '雾凇',
+                    51: '小毛毛雨',
+                    53: '毛毛雨',
+                    55: '大毛毛雨',
+                    61: '小雨',
+                    63: '中雨',
+                    65: '大雨',
+                    71: '小雪',
+                    73: '中雪',
+                    75: '大雪',
+                    77: '雪粒',
+                    80: '阵雨',
+                    81: '中阵雨',
+                    82: '大阵雨',
+                    85: '小阵雪',
+                    86: '大阵雪',
+                    95: '雷暴',
+                    96: '雷暴伴冰雹',
+                    99: '强雷暴伴冰雹',
+                };
+                return map[code] || '未知';
+            }
+
+            function isRainy(code) {
+                return [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(code);
+            }
+
+            function isSnowy(code) {
+                return [71, 73, 75, 77, 85, 86].includes(code);
+            }
+
+            function isFoggy(code) {
+                return [45, 48].includes(code);
+            }
+
+            // ============ Fetch Weather ============
+            async function fetchWeather(lat, lon) {
+                const url =
+                    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode,uv_index_max,windspeed_10m_max,relative_humidity_2m_max&timezone=auto&forecast_days=6`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('天气数据获取失败');
+                return await response.json();
+            }
+
+            async function fetchCityName(lat, lon) {
+                try {
+                    const url =
+                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&accept-language=zh`;
+                    const response = await fetch(url, {
+                        headers: { 'User-Agent': 'LifeAssistantApp/2.0' }
+                    });
+                    if (!response.ok) throw new Error('地理编码失败');
+                    const data = await response.json();
+                    if (data.address) {
+                        const parts = [];
+                        if (data.address.city) parts.push(data.address.city);
+                        else if (data.address.town) parts.push(data.address.town);
+                        else if (data.address.county) parts.push(data.address.county);
+                        if (data.address.state && !parts.includes(data.address.state)) {
+                            parts.push(data.address.state);
+                        }
+                        if (data.address.country && parts.length === 0) {
+                            parts.push(data.address.country);
+                        }
+                        return parts.join('，') || '未知位置';
+                    }
+                    return '未知位置';
+                } catch (e) {
+                    console.warn('获取城市名失败:', e);
+                    const latR = Math.round(lat * 100) / 100;
+                    const lonR = Math.round(lon * 100) / 100;
+                    return `📍 ${latR}°, ${lonR}°`;
+                }
+            }
+
+            // ============ 搜索城市（地理编码） ============
+            async function searchCities(query) {
+                if (!query || query.trim().length < 1) return [];
+                try {
+                    const url =
+                        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&accept-language=zh`;
+                    const response = await fetch(url, {
+                        headers: { 'User-Agent': 'LifeAssistantApp/2.0' }
+                    });
+                    if (!response.ok) return [];
+                    const data = await response.json();
+                    return data.map(item => ({
+                        name: item.display_name.split(',')[0].trim(),
+                        fullName: item.display_name,
+                        lat: parseFloat(item.lat),
+                        lon: parseFloat(item.lon),
+                        type: item.type || 'location',
+                    }));
+                } catch (e) {
+                    console.warn('城市搜索失败:', e);
+                    return [];
+                }
+            }
+
+            async function selectSearchResult(result) {
+                if (!result) return;
+                userLat = result.lat;
+                userLon = result.lon;
+                cityName = result.name;
+                locationSource = 'search';
+                saveLocationData();
+                updateLocationDisplay();
+                closeSearchPanel();
+                searchInput.value = '';
+                searchSuggestions.innerHTML = '';
+                searchSuggestions.classList.remove('open');
+                await loadWeatherDataOnly();
+                showToast(`✅ 已切换到：${result.name}`);
+            }
+
+            // ============ GPS 定位 ============
+            function getUserLocation() {
+                return new Promise((resolve, reject) => {
+                    if (!navigator.geolocation) {
+                        reject(new Error('浏览器不支持GPS定位'));
+                        return;
+                    }
+                    const timeout = setTimeout(() => {
+                        reject(new Error('定位超时（约6秒），请检查GPS是否开启'));
+                    }, 8000);
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            clearTimeout(timeout);
+                            resolve({
+                                lat: pos.coords.latitude,
+                                lon: pos.coords.longitude,
+                                accuracy: pos.coords.accuracy,
+                            });
+                        },
+                        (err) => {
+                            clearTimeout(timeout);
+                            let msg = '定位失败';
+                            switch (err.code) {
+                                case err.PERMISSION_DENIED:
+                                    msg = '定位权限被拒绝，请在浏览器设置中允许定位';
+                                    break;
+                                case err.POSITION_UNAVAILABLE:
+                                    msg = '位置信息不可用，请检查GPS信号';
+                                    break;
+                                case err.TIMEOUT:
+                                    msg = '定位请求超时';
+                                    break;
+                            }
+                            reject(new Error(msg));
+                        }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 300000 }
+                    );
+                });
+            }
+
+            async function performGPSLocate() {
+                if (isLocating) return;
+
+                isLocating = true;
+                updateLocationDisplay();
+                gpsLocateBtn.classList.add('locating');
+                gpsLocateBtn.textContent = '⏳';
+                showToast('🛰️ 正在获取GPS位置...');
+
+                try {
+                    const pos = await getUserLocation();
+                    userLat = pos.lat;
+                    userLon = pos.lon;
+                    locationSource = 'gps';
+                    // 获取城市名
+                    cityName = await fetchCityName(userLat, userLon);
+                    saveLocationData();
+                    updateLocationDisplay();
+                    await loadWeatherDataOnly();
+                    const accuracyStr = pos.accuracy ? `（精度约${Math.round(pos.accuracy)}米）` : '';
+                    showToast(`📍 GPS定位成功！${cityName} ${accuracyStr}`);
+                } catch (err) {
+                    console.warn('GPS定位失败:', err.message);
+                    showToast(`⚠️ ${err.message}`);
+                    // 恢复之前的状态
+                    updateLocationDisplay();
+                } finally {
+                    isLocating = false;
+                    gpsLocateBtn.classList.remove('locating');
+                    gpsLocateBtn.textContent = '🎯';
+                    updateLocationDisplay();
+                }
+            }
+
+            // ============ 加载天气数据 ============
+            async function loadWeatherDataOnly() {
+                if (isLoadingWeather) return;
+                isLoadingWeather = true;
+                refreshBtn.classList.add('spinning');
+                setTimeout(() => refreshBtn.classList.remove('spinning'), 800);
+
+                try {
+                    const data = await fetchWeather(userLat, userLon);
+                    weatherData = data;
+                    renderWeather(data);
+                    renderClothingAdvice(data);
+                    renderSkincareAdvice(data);
+                    renderForecast(data);
+                    renderWeatherAlerts(data);
+                } catch (err) {
+                    console.error('天气加载失败:', err);
+                    showToast('⚠️ 天气加载失败，请稍后重试');
+                } finally {
+                    isLoadingWeather = false;
+                }
+            }
+
+            async function loadWeather(useCache = false) {
+                if (isLoadingWeather) return;
+                isLoadingWeather = true;
+                refreshBtn.classList.add('spinning');
+                setTimeout(() => refreshBtn.classList.remove('spinning'), 800);
+
+                try {
+                    // 尝试获取用户位置（仅在首次或用户未手动设置位置时）
+                    if (!useCache && locationSource === 'default') {
+                        try {
+                            const pos = await getUserLocation();
+                            userLat = pos.lat;
+                            userLon = pos.lon;
+                            locationSource = 'gps';
+                            cityName = await fetchCityName(userLat, userLon);
+                            saveLocationData();
+                        } catch (locErr) {
+                            console.warn('GPS定位失败，使用默认或缓存位置:', locErr.message);
+                            if (!loadLocationData()) {
+                                cityName = '北京（默认）';
+                                userLat = 39.9042;
+                                userLon = 116.4074;
+                                locationSource = 'default';
+                            }
+                        }
+                    }
+
+                    updateLocationDisplay();
+                    const data = await fetchWeather(userLat, userLon);
+                    weatherData = data;
+                    renderWeather(data);
+                    renderClothingAdvice(data);
+                    renderSkincareAdvice(data);
+                    renderForecast(data);
+                    renderWeatherAlerts(data);
+                    saveLocationData();
+                    if (locationSource === 'gps') {
+                        showToast('✅ 天气已更新（GPS定位）');
+                    } else {
+                        showToast('✅ 天气已更新');
+                    }
+                } catch (err) {
+                    console.error('天气加载失败:', err);
+                    showToast('⚠️ 天气加载失败，使用模拟数据');
+                    useMockWeather();
+                } finally {
+                    isLoadingWeather = false;
+                }
+            }
+
+            function useMockWeather() {
+                const mock = {
+                    current_weather: {
+                        temperature: 22,
+                        windspeed: 15,
+                        weathercode: 2,
+                        time: new Date().toISOString(),
+                    },
+                    daily: {
+                        time: [],
+                        temperature_2m_max: [24, 26, 22, 20, 25, 27],
+                        temperature_2m_min: [14, 16, 13, 11, 15, 17],
+                        precipitation_sum: [0, 0, 5.2, 0, 0, 0],
+                        weathercode: [2, 1, 61, 3, 1, 0],
+                        uv_index_max: [5, 6, 3, 4, 5, 7],
+                        windspeed_10m_max: [18, 15, 25, 20, 12, 10],
+                        relative_humidity_2m_max: [55, 60, 80, 65, 50, 45],
+                    },
+                };
+                const today = new Date();
+                mock.daily.time = [];
+                for (let i = 0; i < 6; i++) {
+                    const d = new Date(today);
+                    d.setDate(d.getDate() + i);
+                    mock.daily.time.push(d.toISOString().split('T')[0]);
+                }
+                if (!cityName || cityName === '未知位置') {
+                    cityName = '模拟城市';
+                }
+                weatherData = mock;
+                renderWeather(mock);
+                renderClothingAdvice(mock);
+                renderSkincareAdvice(mock);
+                renderForecast(mock);
+                renderWeatherAlerts(mock);
+                updateLocationDisplay();
+            }
+
+            // ============ Render Weather ============
+            function renderWeather(data) {
+                const cw = data.current_weather;
+                const daily = data.daily;
+                const todayIdx = 0;
+                const temp = Math.round(cw.temperature);
+                const code = cw.weathercode;
+                const emoji = getWeatherEmoji(code);
+                const desc = getWeatherDesc(code);
+                const hi = Math.round(daily.temperature_2m_max[todayIdx]);
+                const lo = Math.round(daily.temperature_2m_min[todayIdx]);
+                const humidity = daily.relative_humidity_2m_max ? Math.round(daily.relative_humidity_2m_max[todayIdx]) :
+                    '--';
+                const windSpeed = Math.round(cw.windspeed);
+                const uvIndex = daily.uv_index_max ? Math.round(daily.uv_index_max[todayIdx]) : '--';
+                const precip = daily.precipitation_sum ? daily.precipitation_sum[todayIdx] : 0;
+
+                weatherContent.innerHTML = `
+                    <div class="weather-main">
+                        <div class="weather-left">
+                            <span class="weather-emoji">${emoji}</span>
+                            <div class="weather-temp-group">
+                                <div class="weather-temp">${temp}<span class="unit">°C</span></div>
+                                <div class="weather-desc">${desc}</div>
+                                <div class="weather-location">📍 ${escapeHTML(cityName)}</div>
+                            </div>
+                        </div>
+                        <div class="weather-hi-lo">
+                            <div class="hi">↑ ${hi}°<span> 最高</span></div>
+                            <div class="lo">↓ ${lo}°<span> 最低</span></div>
+                            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">
+                                温差 <strong>${hi - lo}°C</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="weather-details">
+                        <div class="detail-item">
+                            <span class="detail-icon">💧</span>
+                            <span class="detail-value">${humidity}%</span>
+                            <span class="detail-label">湿度</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-icon">💨</span>
+                            <span class="detail-value">${windSpeed} km/h</span>
+                            <span class="detail-label">风速</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-icon">☀️</span>
+                            <span class="detail-value">UV ${uvIndex}</span>
+                            <span class="detail-label">紫外线</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-icon">🌧️</span>
+                            <span class="detail-value">${precip} mm</span>
+                            <span class="detail-label">降水量</span>
+                        </div>
+                    </div>
+                `;
+
+                // 同时更新位置显示栏
+                updateLocationDisplay();
+            }
+
+            function renderWeatherAlerts(data) {
+                const daily = data.daily;
+                const todayIdx = 0;
+                const hi = Math.round(daily.temperature_2m_max[todayIdx]);
+                const lo = Math.round(daily.temperature_2m_min[todayIdx]);
+                const diff = hi - lo;
+                const code = data.current_weather.weathercode;
+                const windSpeed = Math.round(data.current_weather.windspeed);
+                const uvIndex = daily.uv_index_max ? Math.round(daily.uv_index_max[todayIdx]) : 0;
+
+                let alertsHTML = '';
+                if (diff >= 12) {
+                    alertsHTML +=
+                        `<span class="alert-tag warning">⚠️ 早晚温差大（${diff}°C），请注意及时增减衣物，预防感冒</span> `;
+                } else if (diff >= 8) {
+                    alertsHTML +=
+                        `<span class="alert-tag info">🌡️ 温差${diff}°C，早晚偏凉，建议随身携带薄外套</span> `;
+                }
+                if (isRainy(code)) {
+                    alertsHTML += `<span class="alert-tag info">☔ 今日有雨，出门请携带雨具</span> `;
+                }
+                if (windSpeed >= 25) {
+                    alertsHTML +=
+                        `<span class="alert-tag warning">💨 风力较大（${windSpeed}km/h），注意防风保暖</span> `;
+                }
+                if (uvIndex >= 7) {
+                    alertsHTML +=
+                        `<span class="alert-tag danger">☀️ 紫外线强烈（UV${uvIndex}），务必做好防晒</span> `;
+                } else if (uvIndex >= 4) {
+                    alertsHTML +=
+                        `<span class="alert-tag info">🌤️ 紫外线中等（UV${uvIndex}），建议涂抹防晒霜</span> `;
+                }
+                if (isSnowy(code)) {
+                    alertsHTML += `<span class="alert-tag info">❄️ 今日有雪，注意防滑保暖</span> `;
+                }
+                if (isFoggy(code)) {
+                    alertsHTML += `<span class="alert-tag warning">🌫️ 有雾，出行注意安全</span> `;
+                }
+                weatherAlerts.innerHTML = alertsHTML || '';
+            }
+
+            // ============ Clothing Advice ============
+            function renderClothingAdvice(data) {
+                const cw = data.current_weather;
+                const daily = data.daily;
+                const todayIdx = 0;
+                const temp = Math.round(cw.temperature);
+                const hi = Math.round(daily.temperature_2m_max[todayIdx]);
+                const lo = Math.round(daily.temperature_2m_min[todayIdx]);
+                const diff = hi - lo;
+                const code = cw.weathercode;
+                const windSpeed = Math.round(cw.windspeed);
+                const precip = daily.precipitation_sum ? daily.precipitation_sum[todayIdx] : 0;
+
+                const advices = [];
+                if (temp >= 35) {
+                    advices.push({
+                        icon: '👕',
+                        title: '酷热天气',
+                        text: '建议穿着轻薄透气的衣物，如棉质短袖、短裤或连衣裙。浅色衣物有助于反射阳光。务必佩戴遮阳帽和太阳镜。'
+                    });
+                } else if (temp >= 28) {
+                    advices.push({
+                        icon: '👚',
+                        title: '炎热天气',
+                        text: '推荐穿着透气凉爽的夏装，如短袖T恤、短裤、半身裙。选择棉麻等天然面料，保持舒适干爽。'
+                    });
+                } else if (temp >= 20) {
+                    advices.push({
+                        icon: '👔',
+                        title: '温暖舒适',
+                        text: '适合穿着薄长袖衬衫、T恤搭配薄长裤或中长裙。早晚可能微凉，可备一件薄开衫或防晒衫。'
+                    });
+                } else if (temp >= 15) {
+                    advices.push({
+                        icon: '🧥',
+                        title: '微凉天气',
+                        text: '建议穿着长袖上衣搭配薄外套、夹克或卫衣。下装可选牛仔裤或厚款长裤。早晚需适当添衣。'
+                    });
+                } else if (temp >= 8) {
+                    advices.push({
+                        icon: '🧣',
+                        title: '偏冷天气',
+                        text: '推荐穿着毛衣、厚卫衣搭配夹克或风衣。可佩戴围巾增加保暖。建议穿厚袜子保暖脚部。'
+                    });
+                } else if (temp >= 0) {
+                    advices.push({
+                        icon: '🧤',
+                        title: '寒冷天气',
+                        text: '需要穿着厚外套、棉服或薄羽绒服。内搭保暖内衣和毛衣。佩戴手套和围巾，注意头部保暖。'
+                    });
+                } else {
+                    advices.push({
+                        icon: '🧶',
+                        title: '严寒天气',
+                        text: '务必穿着厚羽绒服或防寒大衣，内搭多层保暖衣物。戴好帽子、围巾、手套，尽量减少皮肤暴露。'
+                    });
+                }
+                if (isRainy(code) || precip > 1) {
+                    advices.push({
+                        icon: '☔',
+                        title: '雨天装备',
+                        text: '出门记得携带雨伞或雨衣。建议穿着防水鞋或备一双备用袜子。可选择快干面料的衣物。'
+                    });
+                }
+                if (windSpeed >= 20) {
+                    advices.push({
+                        icon: '💨',
+                        title: '防风提醒',
+                        text: '风力较大，建议穿着防风外套或风衣。避免穿着过于宽松的衣物，搭配围巾保护颈部。'
+                    });
+                }
+                if (diff >= 10) {
+                    advices.push({
+                        icon: '🌡️',
+                        title: '温差提醒',
+                        text: `昼夜温差达${diff}°C，早晚明显偏凉。建议采用"洋葱式穿衣法"，方便随时增减衣物。早上出门多穿一件，中午热了可以脱掉。`
+                    });
+                }
+                const displayAdvices = advices.slice(0, 3);
+                clothingAdvice.innerHTML = displayAdvices.map(a => `
+                    <div class="advice-item">
+                        <span class="advice-icon">${a.icon}</span>
+                        <div class="advice-text">
+                            <strong>${a.title}</strong>
+                            ${a.text}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // ============ Skincare Advice ============
+            function renderSkincareAdvice(data) {
+                const cw = data.current_weather;
+                const daily = data.daily;
+                const todayIdx = 0;
+                const temp = Math.round(cw.temperature);
+                const humidity = daily.relative_humidity_2m_max ? Math.round(daily.relative_humidity_2m_max[todayIdx]) :
+                50;
+                const uvIndex = daily.uv_index_max ? Math.round(daily.uv_index_max[todayIdx]) : 3;
+                const windSpeed = Math.round(cw.windspeed);
+                const code = cw.weathercode;
+                const items = [];
+
+                if (uvIndex >= 8) {
+                    items.push({
+                        icon: '🧴',
+                        label: '强力防晒',
+                        text: 'UV指数极高！必须涂抹SPF50+防晒霜，每2-3小时补涂一次。佩戴遮阳帽和太阳镜，尽量避免暴晒。'
+                    });
+                } else if (uvIndex >= 5) {
+                    items.push({
+                        icon: '☂️',
+                        label: '中度防晒',
+                        text: '紫外线较强，建议涂抹SPF30+防晒霜。外出时使用遮阳伞或戴帽子，避开正午强光时段。'
+                    });
+                } else if (uvIndex >= 2) {
+                    items.push({ icon: '🌤️', label: '日常防护', text: '紫外线适中，日常使用SPF15-25的防晒产品即可。享受阳光的同时做好基础防护。' });
+                } else {
+                    items.push({ icon: '✨', label: '轻松防护', text: '紫外线较弱，日常保湿霜带有的防晒指数即可满足需求。是护肤的好时机！' });
+                }
+
+                if (humidity < 35) {
+                    items.push({
+                        icon: '💦',
+                        label: '深度保湿',
+                        text: '空气干燥（湿度<' + humidity +
+                            '%），肌肤容易缺水。建议使用滋润型面霜和保湿精华，随身携带保湿喷雾。'
+                    });
+                } else if (humidity < 55) {
+                    items.push({
+                        icon: '🧖',
+                        label: '日常保湿',
+                        text: '湿度适中偏干，保持日常保湿routine。使用乳液或面霜锁住水分，注意手部和唇部护理。'
+                    });
+                } else if (humidity > 75) {
+                    items.push({
+                        icon: '🌿',
+                        label: '清爽控油',
+                        text: '湿度较高（' + humidity +
+                            '%），肌肤容易出油。建议使用清爽型护肤品，减少厚重面霜，注重清洁和控油。'
+                    });
+                } else {
+                    items.push({ icon: '💧', label: '平衡护理', text: '湿度适宜，保持水油平衡的日常护理即可。注意温和清洁，维持肌肤健康状态。' });
+                }
+
+                if (temp >= 30 && humidity > 60) {
+                    items.push({
+                        icon: '🧼',
+                        label: '控油清洁',
+                        text: '高温高湿环境易出油闷痘。建议使用温和洁面产品早晚清洁，选择无油配方的护肤品，定期使用清洁面膜。'
+                    });
+                } else if (temp < 8) {
+                    items.push({
+                        icon: '🛡️',
+                        label: '防寒修护',
+                        text: '低温天气肌肤屏障脆弱。使用含有神经酰胺、角鲨烷等修护成分的面霜，洗脸水温不宜过高，避免过度清洁。'
+                    });
+                }
+                if (windSpeed >= 20) {
+                    items.push({
+                        icon: '🌬️',
+                        label: '防风保护',
+                        text: '大风加速皮肤水分流失。出门前涂抹防护型面霜或护肤油，形成保护膜。回家后及时温和清洁和补水。'
+                    });
+                }
+                if (isRainy(code) && humidity > 70) {
+                    items.push({
+                        icon: '🌧️',
+                        label: '雨天护肤',
+                        text: '雨天湿度高，可简化护肤步骤，使用轻薄乳液即可。但紫外线仍可能存在，不要忽略防晒哦。'
+                    });
+                }
+                const displayItems = items.slice(0, 4);
+                skincareAdvice.innerHTML = displayItems.map(item => `
+                    <div class="skincare-item">
+                        <span class="sk-icon">${item.icon}</span>
+                        <span class="sk-label">${item.label}</span>
+                        <span>${item.text}</span>
+                    </div>
+                `).join('');
+            }
+
+            // ============ Render Forecast ============
+            function renderForecast(data) {
+                const daily = data.daily;
+                const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const today = new Date();
+                let html = '';
+                const numDays = Math.min(daily.time.length, 6);
+                for (let i = 0; i < numDays; i++) {
+                    const dateStr = daily.time[i];
+                    const date = new Date(dateStr + 'T00:00:00');
+                    const dayLabel = i === 0 ? '今天' : i === 1 ? '明天' : weekDays[date.getDay()];
+                    const isToday = i === 0;
+                    const emoji = getWeatherEmoji(daily.weathercode[i]);
+                    const hi = Math.round(daily.temperature_2m_max[i]);
+                    const lo = Math.round(daily.temperature_2m_min[i]);
+                    const precip = daily.precipitation_sum ? daily.precipitation_sum[i] : 0;
+                    const month = date.getMonth() + 1;
+                    const day = date.getDate();
+                    const dateDisplay = `${month}/${day}`;
+                    html += `
+                        <div class="forecast-day${isToday ? ' today' : ''}">
+                            <span class="fc-date">${dayLabel}<br>${dateDisplay}</span>
+                            <span class="fc-emoji">${emoji}</span>
+                            <span class="fc-temp">${hi}°<span class="lo">${lo}°</span></span>
+                            ${precip > 0 ? `<span class="fc-rain">💧${precip}mm</span>` : '<span class="fc-rain" style="color:#ccc;">☀️晴</span>'}
+                        </div>
+                    `;
+                }
+                forecastContainer.innerHTML = html;
+            }
+
+            // ============ 搜索面板控制 ============
+            function openSearchPanel() {
+                searchPanel.classList.add('open');
+                searchInput.focus();
+            }
+
+            function closeSearchPanel() {
+                searchPanel.classList.remove('open');
+                searchInput.value = '';
+                searchSuggestions.innerHTML = '';
+                searchSuggestions.classList.remove('open');
+            }
+
+            function toggleSearchPanel() {
+                if (searchPanel.classList.contains('open')) {
+                    closeSearchPanel();
+                } else {
+                    openSearchPanel();
+                }
+            }
+
+            // 搜索输入处理（防抖）
+            searchInput.addEventListener('input', () => {
+                const query = searchInput.value.trim();
+                if (searchTimeout) clearTimeout(searchTimeout);
+                if (searchAbortController) searchAbortController.abort();
+
+                if (query.length < 1) {
+                    searchSuggestions.innerHTML = '';
+                    searchSuggestions.classList.remove('open');
+                    searchSubmitBtn.disabled = true;
+                    return;
+                }
+                searchSubmitBtn.disabled = false;
+
+                searchTimeout = setTimeout(async () => {
+                    searchAbortController = new AbortController();
+                    try {
+                        const results = await searchCities(query);
+                        if (results.length > 0) {
+                            searchSuggestions.innerHTML = results.map((r, i) => `
+                                <div class="search-suggestion-item" data-index="${i}">
+                                    <span class="sug-icon">📍</span>
+                                    <span class="sug-name">${escapeHTML(r.name)}</span>
+                                    <span class="sug-region">${escapeHTML(r.fullName.split(',').slice(1, 3).join('，'))}</span>
+                                </div>
+                            `).join('');
+                            searchSuggestions.classList.add('open');
+                            // 绑定点击事件
+                            searchSuggestions.querySelectorAll('.search-suggestion-item').forEach((item, i) => {
+                                item.addEventListener('click', () => {
+                                    selectSearchResult(results[i]);
+                                });
+                            });
+                        } else {
+                            searchSuggestions.innerHTML =
+                                '<div class="search-suggestion-item" style="color:#9a94a8;">未找到匹配城市</div>';
+                            searchSuggestions.classList.add('open');
+                        }
+                    } catch (e) {
+                        // 请求被取消是正常的
+                    }
+                }, 400);
+            });
+
+            // 搜索提交按钮
+            searchSubmitBtn.addEventListener('click', async () => {
+                const query = searchInput.value.trim();
+                if (!query) return;
+                searchSubmitBtn.disabled = true;
+                searchSubmitBtn.textContent = '搜索中...';
+                try {
+                    const results = await searchCities(query);
+                    if (results.length > 0) {
+                        await selectSearchResult(results[0]);
+                    } else {
+                        showToast('😔 未找到匹配的城市，请尝试其他关键词');
+                    }
+                } catch (e) {
+                    showToast('⚠️ 搜索失败，请稍后重试');
+                } finally {
+                    searchSubmitBtn.disabled = false;
+                    searchSubmitBtn.textContent = '搜索';
+                }
+            });
+
+            // 回车搜索
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    searchSubmitBtn.click();
+                }
+            });
+
+            // 清除搜索
+            clearSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                searchSuggestions.innerHTML = '';
+                searchSuggestions.classList.remove('open');
+                searchSubmitBtn.disabled = true;
+                searchInput.focus();
+            });
+
+            // 点击位置显示栏
+            locationDisplay.addEventListener('click', () => {
+                const msg = `当前城市：${cityName}\n坐标：${userLat.toFixed(4)}, ${userLon.toFixed(4)}\n来源：${locationSource === 'gps' ? 'GPS自动定位' : locationSource === 'search' ? '手动搜索' : locationSource === 'stored' ? '缓存位置' : '默认位置'}`;
+                showToast(`📍 ${cityName}（${locationSource === 'gps' ? 'GPS' : locationSource === 'search' ? '搜索' : '默认'}）`);
+            });
+
+            // 点击外部关闭搜索建议
+            document.addEventListener('click', (e) => {
+                if (!searchPanel.contains(e.target) && e.target !== searchToggleBtn) {
+                    searchSuggestions.classList.remove('open');
+                }
+            });
+
+            // ============ Period Functions ============
+            function savePeriodData() {
+                const data = {
+                    lastPeriodDate: lastPeriodDate ? lastPeriodDate.toISOString().split('T')[0] : null,
+                    cycleLength: cycleLength,
+                    periodDuration: periodDuration,
+                };
+                localStorage.setItem('period_data', JSON.stringify(data));
+            }
+
+            function loadPeriodData() {
+                try {
+                    const raw = localStorage.getItem('period_data');
+                    if (raw) {
+                        const data = JSON.parse(raw);
+                        if (data.lastPeriodDate) {
+                            lastPeriodDate = new Date(data.lastPeriodDate + 'T00:00:00');
+                            if (isNaN(lastPeriodDate.getTime())) lastPeriodDate = null;
+                        }
+                        if (data.cycleLength && data.cycleLength >= 20 && data.cycleLength <= 40) {
+                            cycleLength = data.cycleLength;
+                        }
+                        if (data.periodDuration && data.periodDuration >= 2 && data.periodDuration <= 10) {
+                            periodDuration = data.periodDuration;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('加载经期数据失败:', e);
+                }
+                if (!lastPeriodDate) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - 14);
+                    d.setHours(0, 0, 0, 0);
+                    lastPeriodDate = d;
+                }
+            }
+
+            function getDayInCycle() {
+                if (!lastPeriodDate) return 1;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const diffMs = today.getTime() - lastPeriodDate.getTime();
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                if (diffDays < 0) return 1;
+                const dayInCycle = (diffDays % cycleLength) + 1;
+                return dayInCycle;
+            }
+
+            function getNextPeriodDate() {
+                if (!lastPeriodDate) return null;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const diffMs = today.getTime() - lastPeriodDate.getTime();
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                const cyclesCompleted = Math.floor(diffDays / cycleLength);
+                const nextStart = new Date(lastPeriodDate);
+                nextStart.setDate(nextStart.getDate() + (cyclesCompleted + 1) * cycleLength);
+                return nextStart;
+            }
+
+            function getOvulationDate() {
+                const nextPeriod = getNextPeriodDate();
+                if (!nextPeriod) return null;
+                const ovulation = new Date(nextPeriod);
+                ovulation.setDate(ovulation.getDate() - 14);
+                return ovulation;
+            }
+
+            function getCurrentPhaseInfo() {
+                const dayInCycle = getDayInCycle();
+                let phaseName, phaseColor;
+                if (dayInCycle <= periodDuration) {
+                    phaseName = '🩸 经期（月经期）';
+                    phaseColor = '#e8788a';
+                } else if (dayInCycle <= cycleLength - 15) {
+                    phaseName = '🌱 卵泡期';
+                    phaseColor = '#c49bcf';
+                } else if (dayInCycle <= cycleLength - 12) {
+                    phaseName = '🥚 排卵期';
+                    phaseColor = '#ff8c5a';
+                } else {
+                    phaseName = '🌼 黄体期';
+                    phaseColor = '#b8a0d0';
+                }
+                return { dayInCycle, phaseName, phaseColor };
+            }
+
+            function updatePeriodUI() {
+                if (lastPeriodDate) {
+                    lastPeriodInput.value = lastPeriodDate.toISOString().split('T')[0];
+                }
+                cycleValueEl.textContent = cycleLength;
+                const durBtns = durationBtns.querySelectorAll('.dur-btn');
+                durBtns.forEach(btn => {
+                    const dur = parseInt(btn.dataset.dur);
+                    btn.classList.toggle('active', dur === periodDuration);
+                });
+
+                const dayInCycle = getDayInCycle();
+                const nextPeriod = getNextPeriodDate();
+                const ovulation = getOvulationDate();
+                const phaseInfo = getCurrentPhaseInfo();
+
+                updateCycleVisualization(dayInCycle);
+
+                if (nextPeriod) {
+                    const dateStr = formatDate(nextPeriod);
+                    nextPeriodDateEl.textContent = dateStr;
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const daysUntil = Math.round((nextPeriod.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                    if (daysUntil === 0) {
+                        nextPeriodCountdownEl.textContent = '⚠️ 预计今天开始';
+                        nextPeriodCountdownEl.style.color = '#c94a5a';
+                    } else if (daysUntil < 0) {
+                        nextPeriodCountdownEl.textContent = '已过期，请更新日期';
+                        nextPeriodCountdownEl.style.color = '#c94a5a';
+                    } else if (daysUntil <= 3) {
+                        nextPeriodCountdownEl.textContent = `⚠️ 还有 ${daysUntil} 天，请做好准备`;
+                        nextPeriodCountdownEl.style.color = '#e8788a';
+                    } else {
+                        nextPeriodCountdownEl.textContent = `还有 ${daysUntil} 天`;
+                        nextPeriodCountdownEl.style.color = '#6b6578';
+                    }
+                } else {
+                    nextPeriodDateEl.textContent = '--';
+                    nextPeriodCountdownEl.textContent = '';
+                }
+
+                if (ovulation) {
+                    ovulationDateEl.textContent = formatDate(ovulation);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const daysUntilOv = Math.round((ovulation.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                    if (daysUntilOv >= -2 && daysUntilOv <= 2) {
+                        ovulationInfoEl.textContent = '🔔 当前处于易孕期';
+                        ovulationInfoEl.style.color = '#ff8c5a';
+                    } else if (daysUntilOv > 0 && daysUntilOv <= 5) {
+                        ovulationInfoEl.textContent = `约 ${daysUntilOv} 天后进入排卵期`;
+                        ovulationInfoEl.style.color = '#6b6578';
+                    } else if (daysUntilOv < 0 && daysUntilOv >= -5) {
+                        ovulationInfoEl.textContent = '排卵期刚过';
+                        ovulationInfoEl.style.color = '#6b6578';
+                    } else {
+                        ovulationInfoEl.textContent = daysUntilOv > 0 ? `约 ${daysUntilOv} 天后` : '';
+                        ovulationInfoEl.style.color = '#6b6578';
+                    }
+                } else {
+                    ovulationDateEl.textContent = '--';
+                    ovulationInfoEl.textContent = '';
+                }
+
+                currentPhaseEl.textContent = phaseInfo.phaseName;
+                currentPhaseEl.style.color = phaseInfo.phaseColor;
+                currentDayInfoEl.textContent = `今天是周期的第 ${dayInCycle} 天`;
+
+                let reminder = '';
+                if (dayInCycle <= periodDuration) {
+                    reminder = '注意保暖，避免生冷食物，适当休息，保持心情愉快 ❤️';
+                } else if (dayInCycle >= cycleLength - 2 || dayInCycle <= 1) {
+                    reminder = '经期临近，备好卫生用品，注意休息，避免剧烈运动 🍵';
+                } else if (dayInCycle >= cycleLength - 15 && dayInCycle <= cycleLength - 11) {
+                    reminder = '排卵期，精力较旺盛，适合运动和社交，注意补充营养 💪';
+                } else {
+                    reminder = '保持规律作息，均衡饮食，适度运动，关爱自己 🌸';
+                }
+                periodReminderEl.textContent = reminder;
+                updatePeriodTips(dayInCycle);
+                savePeriodData();
+            }
+
+            function updateCycleVisualization(dayInCycle) {
+                const periodPct = (periodDuration / cycleLength) * 100;
+                const ovulationPct = Math.max(3, (3 / cycleLength) * 100);
+                const follicularPct = Math.max(0, ((cycleLength - 14 - periodDuration) / cycleLength) * 100);
+                const lutealPct = Math.max(0, ((14 - 3) / cycleLength) * 100);
+
+                cycleBar.innerHTML = `
+                    <div class="cycle-phase phase-menstrual" style="width:${periodPct}%;">经期</div>
+                    <div class="cycle-phase phase-follicular" style="width:${follicularPct}%;">卵泡期</div>
+                    <div class="cycle-phase phase-ovulation" style="width:${ovulationPct}%;">排卵</div>
+                    <div class="cycle-phase phase-luteal" style="width:${lutealPct}%;">黄体期</div>
+                `;
+
+                const pct = ((dayInCycle - 1) / cycleLength) * 100;
+                const clampedPct = Math.max(2, Math.min(97, pct));
+                cycleIndicator.style.left = `calc(${clampedPct}% - 14px)`;
+                cycleIndicator.textContent = dayInCycle;
+            }
+
+            function updatePeriodTips(dayInCycle) {
+                let tips = '';
+                let show = true;
+                if (dayInCycle <= periodDuration) {
+                    tips =
+                        '经期小贴士：多喝温水，可用暖水袋敷腹部缓解不适。避免咖啡因和酒精，多摄入含铁食物如红枣、菠菜。轻度运动如散步有助于缓解经期不适。';
+                } else if (dayInCycle >= cycleLength - 15 && dayInCycle <= cycleLength - 11) {
+                    tips =
+                        '排卵期小贴士：此时精力充沛，适合进行有氧运动和力量训练。注意补充优质蛋白，保持充足睡眠。部分女性可能会有轻微腹胀感，属正常现象。';
+                } else if (dayInCycle >= cycleLength - 5) {
+                    tips =
+                        '经前小贴士：可能会出现情绪波动或轻微水肿，减少盐分摄入，多吃香蕉、坚果等富含镁的食物。保持适度运动有助于缓解经前不适。提前准备好经期用品。';
+                } else if (dayInCycle <= periodDuration + 3) {
+                    tips = '经后小贴士：经期刚结束，身体正在恢复。可逐渐增加运动强度，补充铁质和维生素，肌肤状态逐渐变好，是护肤的好时机。';
+                } else {
+                    show = false;
+                    tips = '';
+                }
+                if (show && tips) {
+                    periodTipsEl.style.display = 'flex';
+                    periodTipsText.textContent = tips;
+                } else {
+                    periodTipsEl.style.display = 'none';
+                }
+            }
+
+            function formatDate(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const wd = weekDays[date.getDay()];
+                return `${y}年${m}月${d}日 ${wd}`;
+            }
+
+            function escapeHTML(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            // ============ Event Handlers ============
+            refreshBtn.addEventListener('click', () => {
+                loadWeather(false);
+            });
+
+            // GPS定位按钮
+            gpsLocateBtn.addEventListener('click', performGPSLocate);
+
+            // 搜索切换按钮
+            searchToggleBtn.addEventListener('click', toggleSearchPanel);
+
+            // Period input handlers
+            lastPeriodInput.addEventListener('change', () => {
+                const val = lastPeriodInput.value;
+                if (val) {
+                    const d = new Date(val + 'T00:00:00');
+                    if (!isNaN(d.getTime())) {
+                        lastPeriodDate = d;
+                        updatePeriodUI();
+                    }
+                }
+            });
+
+            cycleMinusBtn.addEventListener('click', () => {
+                if (cycleLength > 20) {
+                    cycleLength--;
+                    updatePeriodUI();
+                }
+            });
+
+            cyclePlusBtn.addEventListener('click', () => {
+                if (cycleLength < 40) {
+                    cycleLength++;
+                    updatePeriodUI();
+                }
+            });
+
+            durationBtns.addEventListener('click', (e) => {
+                const btn = e.target.closest('.dur-btn');
+                if (!btn) return;
+                const dur = parseInt(btn.dataset.dur);
+                if (dur && dur !== periodDuration) {
+                    periodDuration = dur;
+                    updatePeriodUI();
+                }
+            });
+
+            // ============ Initialize ============
+            function init() {
+                // 加载位置数据
+                const hasStoredLocation = loadLocationData();
+                if (!hasStoredLocation) {
+                    locationSource = 'default';
+                    cityName = '北京';
+                    userLat = 39.9042;
+                    userLon = 116.4074;
+                }
+
+                // 加载经期数据
+                loadPeriodData();
+                updatePeriodUI();
+
+                // 更新位置显示
+                updateLocationDisplay();
+                searchSubmitBtn.disabled = true;
+
+                // 加载天气
+                loadWeather(true);
+
+                // 如果用户之前没有手动设置位置，尝试静默GPS定位
+                if (locationSource === 'default' || locationSource === 'stored') {
+                    // 延迟尝试GPS，不阻塞初始加载
+                    setTimeout(async () => {
+                        try {
+                            const pos = await getUserLocation();
+                            userLat = pos.lat;
+                            userLon = pos.lon;
+                            locationSource = 'gps';
+                            cityName = await fetchCityName(userLat, userLon);
+                            saveLocationData();
+                            updateLocationDisplay();
+                            // 如果位置变化较大，重新加载天气
+                            await loadWeatherDataOnly();
+                            showToast('📍 已自动更新为您当前的位置');
+                        } catch (e) {
+                            console.log('静默GPS定位未成功，使用现有位置:', e.message);
+                        }
+                    }, 1500);
+                }
+
+                // 自动刷新天气每30分钟
+                setInterval(() => {
+                    if (!isLoadingWeather && !isLocating) loadWeatherDataOnly();
+                }, 30 * 60 * 1000);
+
+                // 每日更新经期UI
+                const now = new Date();
+                const msUntilMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now
+                    .getTime();
+                setTimeout(() => {
+                    updatePeriodUI();
+                    setInterval(() => updatePeriodUI(), 24 * 60 * 60 * 1000);
+                }, msUntilMidnight + 60000);
+            }
+
+            init();
+
+            console.log('🌸 生活助手已就绪');
+            console.log('  - 天气组件：实时天气 + 穿衣建议 + 护肤建议 + 温差提醒');
+            console.log('  - 定位功能：GPS自动定位 + 城市搜索 + 位置记忆');
+            console.log('  - 经期组件：周期推算 + 阶段可视化 + 温馨提醒');
+            console.log('  📍 天气数据来源：Open-Meteo（免费开放API）');
+            console.log('  🔍 地理编码来源：OpenStreetMap Nominatim');
+            console.log('  💾 数据存储在本地浏览器');
+        })();
+    </script>
+</body>
+</html>
